@@ -96,15 +96,19 @@ class FecImporter implements EntryImporterInterface
                 letter: $get('EcritureLet'),
                 dateLettered: $get('DateLet') ? $this->date($get('DateLet'), $number + 2) : null,
                 dateValidated: $get('ValidDate') ? $this->date($get('ValidDate'), $number + 2) : null,
-                currencyAmount: null === $currencyAmount ? null : $this->amount($currencyAmount),
+                currencyAmount: null === $currencyAmount ? null : abs($this->amount($currencyAmount)),
                 currencyCode: $get('Idevise'),
             );
         }
     }
 
+    /**
+     * The sign is kept: a negative debit is a credit, as a cancellation
+     * written on the sides of the entry it cancels.
+     */
     private function amount(?string $value): int
     {
-        return null === $value ? 0 : abs(MoneyHelper::fromDecimal($value, 'EUR'));
+        return null === $value ? 0 : MoneyHelper::fromDecimal($value, 'EUR');
     }
 
     /**
@@ -115,9 +119,14 @@ class FecImporter implements EntryImporterInterface
         ?string $sign
     ): array {
         $value = MoneyHelper::fromDecimal((string) $amount, 'EUR');
-        $credit = in_array(strtoupper((string) $sign), ['C', '-1', '-'], true) || $value < 0 && null === $sign;
 
-        return $credit ? [0, abs($value)] : [abs($value), 0];
+        // Without a Sens, the sign of the amount names the side.
+        if (null === $sign) {
+            return $value < 0 ? [0, -$value] : [$value, 0];
+        }
+
+        // On the side its Sens names, the amount keeps its sign, as in the Debit/Credit columns.
+        return in_array(strtoupper($sign), ['C', '-1', '-'], true) ? [0, $value] : [$value, 0];
     }
 
     private function date(

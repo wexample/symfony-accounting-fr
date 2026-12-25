@@ -184,6 +184,49 @@ class FrAccountingTest extends AbstractFrTestCase
         $this->assertSame(-10000, $balance->getBalance('706'));
     }
 
+    /**
+     * A FEC may cancel an entry by writing it again with negative amounts on
+     * the same sides. Read with their sign, the two leave nothing on the
+     * accounts — in Debit/Credit columns as in Montant/Sens.
+     */
+    public function testFecKeepsTheSignOfNegativeAmounts(): void
+    {
+        $columns = 'JournalCode|JournalLib|EcritureNum|EcritureDate|CompteNum|CompteLib|CompAuxNum|CompAuxLib|PieceRef|PieceDate|EcritureLib|%s|EcritureLet|DateLet|ValidDate|Montantdevise|Idevise';
+        $line = fn (string $number, string $account, string $amounts) => "VT|Ventes|$number|20260105|$account||||F1|20260105|Facture 1|$amounts|||20260131||";
+        $files = [
+            implode("\n", [
+                sprintf($columns, 'Debit|Credit'),
+                $line('1', '41100000', '120,00|0,00'),
+                $line('1', '70600000', '0,00|100,00'),
+                $line('1', '44571000', '0,00|20,00'),
+                $line('2', '41100000', '-120,00|0,00'),
+                $line('2', '70600000', '0,00|-100,00'),
+                $line('2', '44571000', '0,00|-20,00'),
+            ]),
+            implode("\n", [
+                sprintf($columns, 'Montant|Sens'),
+                $line('1', '41100000', '120,00|D'),
+                $line('1', '70600000', '100,00|C'),
+                $line('1', '44571000', '20,00|C'),
+                $line('2', '41100000', '-120,00|D'),
+                $line('2', '70600000', '-100,00|C'),
+                $line('2', '44571000', '-20,00|C'),
+            ]),
+        ];
+
+        foreach ($files as $fec) {
+            $ledger = $this->createLedger();
+            $result = $this->service(EntryImportService::class)->importContent($ledger, $fec);
+
+            $this->assertTrue($result->isComplete());
+            $this->assertSame(2, $result->entries);
+            $balance = $this->service(TrialBalanceService::class)->build($ledger);
+            $this->assertSame(0, $balance->getBalance('411'));
+            $this->assertSame(0, $balance->getBalance('706'));
+            $this->assertSame(0, $balance->getBalance('44571'));
+        }
+    }
+
     public function testFrenchStatementsBalance(): void
     {
         [$ledger, $fiscalYear] = $this->buildYear();
