@@ -1,6 +1,6 @@
 # symfony-accounting-fr
 
-Version: 8.0.0
+Version: 8.0.1
 
 French law for symfony-accounting: PCG and association charts, FEC export and import, VAT returns (CA3, CA12), corporate tax, legal mentions, SIREN/SIRET, French bank formats
 
