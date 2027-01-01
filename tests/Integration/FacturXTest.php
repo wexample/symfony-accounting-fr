@@ -190,7 +190,7 @@ class FacturXTest extends AbstractFrTestCase
 
     private function buyerLedger(): \Wexample\SymfonyAccounting\Entity\Ledger
     {
-        return $this->service(LedgerService::class)->create('Client SAS', $this->country('FR'), fiscalYearStart: new DateTimeImmutable('2026-01-01'));
+        return $this->openFiscalYearsUntilToday($this->service(LedgerService::class)->create('Client SAS', $this->country('FR'), fiscalYearStart: new DateTimeImmutable('2026-01-01')));
     }
 
     private function facturXReader(
